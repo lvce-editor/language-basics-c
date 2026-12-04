@@ -7,6 +7,7 @@ export const State = {
   InsideLineComment: 3,
   InsideDoubleQuoteString: 4,
   InsideBlockComment: 5,
+  InsideQuotedHeader: 6,
 }
 
 export const StateMap = {
@@ -96,7 +97,7 @@ const RE_NUMERIC = /^(([0-9]+\.?[0-9]*)|(\.[0-9]+))/
 const RE_ANYTHING_UNTIL_CLOSE_BRACE = /^[^\}]+/
 const RE_INCLUDE = /^#include\b/
 const RE_DEFINE = /^#[ \t]*define\b/
-const RE_IMPORT = /^<[^>]*>/
+const RE_IMPORT = /^<[^>]*>?/
 const RE_KEYWORD =
   /^(?:while|volatile|void|unsigned|union|typedef|switch|struct|static|sizeof|signed|short|return|register|long|int|if|goto|for|float|extern|enum|else|double|do|default|continue|const|char|case|break|auto)\b/
 const RE_FUNCTION_NAME = /^[a-zA-Z_][a-zA-Z\d_]*(?=\s*\()/
@@ -230,12 +231,13 @@ export const tokenizeLine = (line, lineState) => {
           state = State.AfterInclude
         } else if ((next = part.match(RE_DOUBLE_QUOTE))) {
           token = TokenType.PunctuationString
-          state = State.InsideDoubleQuoteString
+          state = State.InsideQuotedHeader
         } else if ((next = part.match(RE_IMPORT))) {
           token = TokenType.Import
           state = State.TopLevelContent
         } else {
-          throw new Error('no')
+          state = State.TopLevelContent
+          continue
         }
         break
       case State.InsideLineComment:
@@ -246,10 +248,10 @@ export const tokenizeLine = (line, lineState) => {
           throw new Error('no')
         }
         break
+      case State.InsideQuotedHeader:
       case State.InsideDoubleQuoteString:
         if ((next = part.match(RE_STRING_DOUBLE_QUOTE_CONTENT))) {
           token = TokenType.String
-          state = State.InsideDoubleQuoteString
         } else if ((next = part.match(RE_DOUBLE_QUOTE))) {
           token = TokenType.PunctuationString
           state = State.TopLevelContent
@@ -277,6 +279,9 @@ export const tokenizeLine = (line, lineState) => {
     const tokenLength = next[0].length
     index += tokenLength
     tokens.push(token, tokenLength)
+  }
+  if (state === State.AfterInclude || state === State.InsideQuotedHeader) {
+    state = State.TopLevelContent
   }
   return {
     state,
