@@ -1,6 +1,6 @@
 Include
 Whitespace
-KeywordThis
+Import
 NewLine
 Keyword
 Whitespace
@@ -23,7 +23,7 @@ Punctuation
 NewLine
 Include
 Whitespace
-KeywordThis
+Import
 NewLine
 Include
 Whitespace
@@ -48,11 +48,11 @@ Punctuation
 NewLine
 Include
 Whitespace
-VariableName
+Macro
 NewLine
 Include
 Whitespace
-KeywordThis
+Import
 Whitespace
 Comment
 Comment
