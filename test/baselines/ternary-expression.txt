@@ -10,7 +10,7 @@ VariableName
 Whitespace
 Punctuation
 Whitespace
-KeywordReturn
+Numeric
 Whitespace
 Punctuation
 Whitespace
@@ -20,7 +20,7 @@ VariableName
 Whitespace
 Punctuation
 Whitespace
-KeywordReturn
+Numeric
 Punctuation
 NewLine
 Keyword
@@ -50,15 +50,15 @@ VariableName
 Whitespace
 Punctuation
 Whitespace
-KeywordReturn
+Numeric
 Whitespace
 Punctuation
 Whitespace
-KeywordReturn
+Numeric
 Whitespace
 Punctuation
 Whitespace
-KeywordReturn
+Numeric
 Punctuation
 NewLine
 Keyword

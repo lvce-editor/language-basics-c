@@ -1,6 +1,6 @@
 Include
 Whitespace
-KeywordThis
+Import
 NewLine
 Keyword
 Whitespace
@@ -23,7 +23,7 @@ NewLine
 Whitespace
 KeywordReturn
 Whitespace
-KeywordReturn
+Numeric
 Punctuation
 NewLine
 Punctuation

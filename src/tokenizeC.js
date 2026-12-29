@@ -28,28 +28,31 @@ export const TokenType = {
   PropertyColon: 8,
   VariableName: 10,
   None: 57,
-  Unknown: 881,
-  Numeric: 883,
-  NewLine: 884,
-  Include: 885,
-  Import: 886,
-  Keyword: 887,
-  Comment: 888,
-  PunctuationString: 889,
-  String: 890,
-  PlainText: 891,
-  KeywordImport: 215,
-  KeywordControl: 881,
-  KeywordModifier: 882,
-  KeywordReturn: 883,
-  KeywordNew: 884,
-  FunctionName: 892,
-  KeywordThis: 886,
-  KeywordOperator: 8887,
-  KeywordFunction: 8889,
-  Class: 8890,
-  KeywordVoid: 8891,
   LanguageConstant: 13,
+  KeywordImport: 215,
+  Unknown: 881,
+  KeywordControl: 882,
+  KeywordModifier: 883,
+  KeywordReturn: 884,
+  KeywordNew: 885,
+  Numeric: 886,
+  NewLine: 887,
+  Include: 888,
+  Import: 889,
+  Keyword: 890,
+  KeywordThis: 891,
+  Comment: 892,
+  PunctuationString: 893,
+  String: 894,
+  PlainText: 895,
+  FunctionName: 896,
+  KeywordOperator: 897,
+  KeywordFunction: 898,
+  Class: 899,
+  KeywordVoid: 900,
+  Type: 901,
+  Macro: 902,
+  PropertyName: 903,
 }
 
 export const TokenMap = {
@@ -81,6 +84,9 @@ export const TokenMap = {
   [TokenType.KeywordVoid]: 'KeywordVoid',
   [TokenType.Class]: 'Class',
   [TokenType.LanguageConstant]: 'LanguageConstant',
+  [TokenType.Type]: 'Type',
+  [TokenType.Macro]: 'Macro',
+  [TokenType.PropertyName]: 'PropertyName',
 }
 
 const RE_SELECTOR = /^[\.a-zA-Z\d\-\:>]+/
@@ -93,13 +99,14 @@ const RE_PROPERTY_VALUE = /^[^;]+/
 const RE_SEMICOLON = /^;/
 const RE_COMMA = /^,/
 const RE_ANYTHING = /^.+/s
-const RE_NUMERIC = /^(([0-9]+\.?[0-9]*)|(\.[0-9]+))/
+const RE_NUMERIC = /^(?:0[xX][0-9a-fA-F]+|(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)[uUlLfF]*/
 const RE_ANYTHING_UNTIL_CLOSE_BRACE = /^[^\}]+/
 const RE_INCLUDE = /^#include\b/
-const RE_DEFINE = /^#[ \t]*define\b/
+const RE_PREPROCESSOR = /^#[ \t]*[a-z]+\b/
+const RE_CHAR_LITERAL = /^'(?:\\.?|[^'\\])+'/
 const RE_IMPORT = /^<[^>]*>?/
 const RE_KEYWORD =
-  /^(?:while|volatile|void|unsigned|union|typedef|switch|struct|static|sizeof|signed|short|return|register|long|int|if|goto|for|float|extern|enum|else|double|do|default|continue|const|char|case|break|auto)\b/
+  /^(?:while|volatile|void|unsigned|union|typedef|switch|struct|static|sizeof|signed|short|return|register|long|int|if|goto|for|float|extern|enum|else|double|do|default|continue|const|char|case|break|bool|auto)\b/
 const RE_FUNCTION_NAME = /^[a-zA-Z_][a-zA-Z\d_]*(?=\s*\()/
 
 const RE_LINE_COMMENT_START = /^\/\//
@@ -108,21 +115,68 @@ const RE_UNKNOWN_CHARACTER = /^./su
 const RE_VARIABLE_NAME = /^[a-zA-Z_][a-zA-Z\d\_]*/
 const RE_PUNCTUATION = /^[!&|\(\)=\+\-><\.:\/\{\};,\[\]\*\?]/
 const RE_DOUBLE_QUOTE = /^"/
-const RE_STRING_DOUBLE_QUOTE_CONTENT = /^[^"]+/
+const RE_STRING_DOUBLE_QUOTE_CONTENT = /^(?:\\.?|[^"\\])+/
 const RE_BLOCK_COMMENT_START = /^\/\*/
 const RE_BLOCK_COMMENT_CONTENT = /^.+?(?=\*\/)/
 const RE_BLOCK_COMMENT_END = /^\*\//
 const RE_SLASH = /^\//
 
+// Identifier context, evaluated against the text before the identifier and the text after it.
+const RE_STRING_PREFIX_SUFFIX = /^['"]/
+const RE_TAG_NAME_PREFIX = /\b(?:struct|union|enum)\s+$/
+const RE_LINE_START = /^\s*$/
+const RE_TYPEDEF_LINE = /^\s*(?:typedef\b|\})/
+const RE_FOLLOWED_BY_SEMICOLON = /^\s*;/
+const RE_FIELD_SUFFIX = /^\s*[;,\[:]/
+const RE_DECLARATION_FOLLOWED_BY_NAME = /^\s+\**\s*[A-Za-z_]/
+const RE_ALL_CAPS_NAME = /^[A-Z][A-Z\d_]+$/
+// Brace kinds: "s" for a struct/union body, "o" for any other block.
+const RE_STRUCT_BODY_PREFIX = /\b(?:struct|union)\b[^;{}()=]*$/
+
+/**
+ * @param {string} line
+ * @param {number} index
+ * @param {string} identifier
+ * @param {string} braces
+ */
+const getIdentifierToken = (line, index, identifier, braces) => {
+  const before = line.slice(0, index)
+  const after = line.slice(index + identifier.length)
+  // String and character literal prefixes such as L or u8.
+  if (RE_STRING_PREFIX_SUFFIX.test(after)) {
+    return TokenType.VariableName
+  }
+  if (RE_TAG_NAME_PREFIX.test(before)) {
+    return TokenType.Type
+  }
+  if (braces.endsWith('s') && RE_FIELD_SUFFIX.test(after)) {
+    return TokenType.PropertyName
+  }
+  if (identifier.length > 2 && identifier.endsWith('_t')) {
+    return TokenType.Type
+  }
+  if (RE_ALL_CAPS_NAME.test(identifier)) {
+    return TokenType.Macro
+  }
+  if (RE_TYPEDEF_LINE.test(line) && RE_FOLLOWED_BY_SEMICOLON.test(after)) {
+    return TokenType.Type
+  }
+  if (RE_LINE_START.test(before) && RE_DECLARATION_FOLLOWED_BY_NAME.test(after)) {
+    return TokenType.Type
+  }
+  return TokenType.VariableName
+}
+
 export const initialLineState = {
   state: State.TopLevelContent,
   tokens: [],
+  braces: '',
 }
 
 export const hasArrayReturn = true
 
 export const isEqualLineState = (lineStateA, lineStateB) => {
-  return lineStateA.state === lineStateB.state
+  return lineStateA.state === lineStateB.state && (lineStateA.braces ?? '') === (lineStateB.braces ?? '')
 }
 
 /**
@@ -134,6 +188,7 @@ export const tokenizeLine = (line, lineState) => {
   let tokens = []
   let token = TokenType.None
   let state = lineState.state
+  let braces = lineState.braces ?? ''
   while (index < line.length) {
     const part = line.slice(index)
     switch (state) {
@@ -188,7 +243,7 @@ export const tokenizeLine = (line, lineState) => {
           token = TokenType.FunctionName
           state = State.TopLevelContent
         } else if ((next = part.match(RE_VARIABLE_NAME))) {
-          token = TokenType.VariableName
+          token = getIdentifierToken(line, index, next[0], braces)
           state = State.TopLevelContent
         } else if ((next = part.match(RE_DOUBLE_QUOTE))) {
           token = TokenType.PunctuationString
@@ -196,8 +251,11 @@ export const tokenizeLine = (line, lineState) => {
         } else if ((next = part.match(RE_INCLUDE))) {
           token = TokenType.Include
           state = State.AfterInclude
-        } else if ((next = part.match(RE_DEFINE))) {
-          token = TokenType.Include
+        } else if ((next = part.match(RE_PREPROCESSOR))) {
+          token = TokenType.Macro
+          state = State.TopLevelContent
+        } else if ((next = part.match(RE_CHAR_LITERAL))) {
+          token = TokenType.String
           state = State.TopLevelContent
         } else if ((next = part.match(RE_SLASH))) {
           if ((next = part.match(RE_BLOCK_COMMENT_START))) {
@@ -214,6 +272,11 @@ export const tokenizeLine = (line, lineState) => {
         } else if ((next = part.match(RE_PUNCTUATION))) {
           token = TokenType.Punctuation
           state = State.TopLevelContent
+          if (next[0] === '{') {
+            braces += RE_STRUCT_BODY_PREFIX.test(line.slice(0, index)) ? 's' : 'o'
+          } else if (next[0] === '}') {
+            braces = braces.slice(0, -1)
+          }
         } else if ((next = part.match(RE_NUMERIC))) {
           token = TokenType.Numeric
           state = State.TopLevelContent
@@ -283,8 +346,13 @@ export const tokenizeLine = (line, lineState) => {
   if (state === State.AfterInclude || state === State.InsideQuotedHeader) {
     state = State.TopLevelContent
   }
+  // A double-quoted string cannot span lines unless the line ends with a backslash continuation.
+  if (state === State.InsideDoubleQuoteString && !line.endsWith('\\')) {
+    state = State.TopLevelContent
+  }
   return {
     state,
     tokens,
+    braces,
   }
 }
